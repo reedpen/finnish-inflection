@@ -127,6 +127,26 @@ def test_empty_pool_does_not_replace_last_settings(monkeypatch):
     assert saved == []
 
 
+@pytest.mark.parametrize(
+    ("cases", "expected"),
+    [(["+Nom"], "Nominative Singular is never asked"), (["+Gen"], "No playable")],
+)
+def test_an_empty_pool_of_only_the_prompts_form_says_why(monkeypatch, cases, expected):
+    printed = []
+
+    class Console(FakeConsole):
+        def print(self, *args, **_kwargs):
+            printed.extend(args)
+
+    monkeypatch.setattr(menu, "settings_store", RecordingStore())
+    monkeypatch.setattr(menu, "console", Console())
+    configuration = DrillSettings("noun", {"cases": cases, "numbers": ["+Sg"]}, 10)
+
+    menu._run_pool(configuration, lambda _: [], "Noun Drill")
+
+    assert expected in printed[0]
+
+
 def test_failed_session_start_does_not_replace_last_settings(monkeypatch):
     saved = []
 

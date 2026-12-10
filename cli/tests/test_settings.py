@@ -63,7 +63,7 @@ def test_beginner_preset_is_short_and_focused():
     preset = get_preset("noun", "beginner")
 
     assert preset.session_length == 10
-    assert preset.selections == {"cases": ["+Nom", "+Gen", "+Par"], "numbers": ["+Sg"]}
+    assert preset.selections == {"cases": ["+Gen", "+Par"], "numbers": ["+Sg"]}
 
 
 def test_each_drill_has_a_focused_preset():

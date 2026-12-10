@@ -89,9 +89,9 @@ def test_duplicate_vocabulary_does_not_duplicate_an_equivalent_question():
     word = {"fin": "talo", "lemma": "talo", "eng": "house"}
     pool = build_noun_pool(
         [word, dict(word)],
-        ["Nominative (---)"],
+        ["Genitive (-n)"],
         ["Singular"],
-        lambda *_: ["talo"],
+        lambda *_: ["talon"],
     )
 
     assert len(pool) == 1
@@ -255,6 +255,70 @@ def test_question_for_rejects_forms_of_another_part_of_speech_or_without_answers
         question_for(noun, "+N+Sg+Gen", lambda *_: ["talon"]).target
         == "Genitive (-n) Singular"
     )
+
+
+def _real_nominative(entry, form_id):
+    """Like _echo, but the nominative singular is the lemma, as in the model."""
+    if form_id.endswith("+Sg+Nom"):
+        return [entry["lemma"]]
+    return _echo(entry, form_id)
+
+
+def test_no_question_asks_for_the_form_the_prompt_shows():
+    """The nominative singular is the prompt, so it is never asked (#26)."""
+    from finnish_core.questions import build_pool, question_for
+    from finnish_core.settings import DrillSettings
+
+    settings = DrillSettings(
+        "noun", {"cases": ["+Nom", "+Gen", "+Par"], "numbers": ["+Sg"]}, 10
+    )
+    pool = build_pool(settings, _words(), _real_nominative)
+
+    assert {(q.lemma, q.form_id) for q in pool} == {
+        ("talo", "+N+Sg+Gen"),
+        ("talo", "+N+Sg+Par"),
+        ("iso", "+A+Sg+Gen"),
+        ("iso", "+A+Sg+Par"),
+    }
+    talo = _words()[0]
+    assert question_for(talo, "+N+Sg+Nom", _real_nominative) is None
+    assert question_for(talo, "+N+Sg+Gen", _real_nominative) is not None
+
+
+def test_any_form_that_equals_the_prompt_is_left_out():
+    from finnish_core.questions import build_pool, question_for
+    from finnish_core.settings import DrillSettings
+
+    # A verb form spelled like the prompt (case aside) is no question either.
+    def inflect(entry, form_id):
+        if form_id == "+V+Act+Ind+Prs+Sg3":
+            return ["x", entry["lemma"].upper()]
+        return _echo(entry, form_id)
+
+    settings = DrillSettings(
+        "verb", {"types": ["1"], "tenses": ["+Ind+Prs"], "persons": ["+Sg1", "+Sg3"]}, 5
+    )
+    pool = build_pool(settings, _words(), inflect)
+
+    assert [q.form_id for q in pool] == ["+V+Act+Ind+Prs+Sg1"]
+    puhua = next(w for w in _words() if w["lemma"] == "puhua")
+    assert question_for(puhua, "+V+Act+Ind+Prs+Sg3", inflect) is None
+
+
+def test_a_selection_of_only_the_prompts_form_is_recognized():
+    from finnish_core.questions import asks_only_the_prompt
+    from finnish_core.settings import parse_settings, get_preset
+
+    def noun(cases, numbers):
+        return parse_settings(
+            {"drill": "noun", "selections": {"cases": cases, "numbers": numbers}}
+        )
+
+    assert asks_only_the_prompt(noun(["+Nom"], ["+Sg"]))
+    assert not asks_only_the_prompt(noun(["+Nom"], ["+Sg", "+Pl"]))
+    assert not asks_only_the_prompt(noun(["+Nom", "+Gen"], ["+Sg"]))
+    assert not asks_only_the_prompt(get_preset("noun", "beginner"))
+    assert not asks_only_the_prompt(get_preset("participle", "beginner"))
 
 
 def test_form_labels():

@@ -81,8 +81,9 @@ def parse_settings(raw: Any) -> DrillSettings:
 
 
 PRESETS = {
+    # No nominative: in the singular it is the prompt, so never asked (#26).
     ("noun", "beginner"): DrillSettings(
-        "noun", {"cases": ["+Nom", "+Gen", "+Par"], "numbers": ["+Sg"]}, 10
+        "noun", {"cases": ["+Gen", "+Par"], "numbers": ["+Sg"]}, 10
     ),
     ("verb", "beginner"): DrillSettings(
         "verb",

@@ -349,7 +349,10 @@ def test_class_labels_and_order():
 def test_review_forms_cover_declension_and_finite_verbs_only():
     nouns = review_form_ids("N")
     verbs = review_form_ids("V")
-    assert len(nouns) == 26 and len(set(nouns)) == 26
+    # Less the nominative singular: it is the prompt (#26).
+    assert len(nouns) == 25 and len(set(nouns)) == 25
+    assert "+N+Sg+Nom" not in nouns and "+N+Pl+Nom" in nouns
+    assert "+A+Sg+Nom" not in review_form_ids("A")
     assert all(form.startswith("+N") for form in nouns)
     assert len(verbs) == 21
     assert not any("Prc" in form for form in verbs)

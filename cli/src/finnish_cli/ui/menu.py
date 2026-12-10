@@ -7,7 +7,7 @@ from InquirerPy.separator import Separator
 from rich.console import Console
 
 from finnish_core.paradigm import engine_lookup
-from finnish_core.questions import build_pool
+from finnish_core.questions import asks_only_the_prompt, build_pool
 from finnish_core.session import SessionAction
 from finnish_core.settings import DrillSettings, get_preset
 from finnish_core.forms import (
@@ -290,7 +290,10 @@ def _run_pool(configuration, builder, title: str) -> NavigationAction:
         return NavigationAction.RECONFIGURE
     if not pool:
         console.print(
-            "[yellow]No playable questions match that setup. Try broader filters.[/yellow]"
+            "[yellow]Nominative Singular is never asked: each question shows the "
+            "word in that form. Choose another case or number too.[/yellow]"
+            if asks_only_the_prompt(configuration)
+            else "[yellow]No playable questions match that setup. Try broader filters.[/yellow]"
         )
         console.input("Press Enter to return...")
         return NavigationAction.RECONFIGURE

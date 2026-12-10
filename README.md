@@ -76,7 +76,7 @@ option). Then you choose a session length: 10, 20, 50, or endless.
 
 | Drill | Beginner (10 questions) | Focused (20 questions) |
 | --- | --- | --- |
-| Noun | Nominative, genitive, partitive; singular | The six locative cases; singular and plural |
+| Noun | Genitive, partitive; singular | The six locative cases; singular and plural |
 | Verb | Type 1, present, singular persons | All types, present, all six persons |
 | Participle | Present active (VA), nominative singular | VA and NUT, nominative singular and plural |
 

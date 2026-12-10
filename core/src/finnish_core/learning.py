@@ -24,6 +24,7 @@ from fsrs import Card, Rating, Scheduler, State
 from finnish_core.forms import (
     NOUN_CASES,
     NOUN_NUMBERS,
+    PROMPT_FORM_IDS,
     VERB_PERSONS,
     VERB_TENSES_MOODS,
     VERB_TYPES,
@@ -445,9 +446,10 @@ def word_class_order(class_id: str) -> tuple[int, int, int]:
 def review_form_ids(pos: str) -> list[str]:
     """Forms the daily review draws from, in teaching order.
 
-    Every case and number for nouns and adjectives, and every finite form for
-    verbs. Participles stay in free practice: declined in every case they would
-    add 156 cells per verb type, each too rarely seen to measure.
+    Every case and number for nouns and adjectives but the nominative singular
+    (the prompt shows it), and every finite form for verbs. Participles stay in
+    free practice: declined in every case they would add 156 cells per verb
+    type, each too rarely seen to measure.
     """
     if pos == "V":
         return [
@@ -455,10 +457,11 @@ def review_form_ids(pos: str) -> list[str]:
             for tense in VERB_TENSES_MOODS
             for person in VERB_PERSONS
         ]
-    return [
+    tags = (
         get_noun_tag(case, number, pos)
         for case, number in noun_combinations(NOUN_CASES, NOUN_NUMBERS)
-    ]
+    )
+    return [tag for tag in tags if tag not in PROMPT_FORM_IDS]
 
 
 # --- The daily plan --------------------------------------------------------------

@@ -21,6 +21,11 @@ NOUN_CASES = {
 
 NOUN_NUMBERS = {"Singular": "+Sg", "Plural": "+Pl"}
 
+# The forms a question's prompt already shows: a noun's or adjective's
+# dictionary form is its nominative singular, so it is never asked. (A verb's
+# is its infinitive, which no drill asks.)
+PROMPT_FORM_IDS = frozenset({"+N+Sg+Nom", "+A+Sg+Nom"})
+
 VERB_TENSES_MOODS = {
     "Present": "+Ind+Prs",
     "Past": "+Ind+Prt",

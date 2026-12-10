@@ -7,11 +7,13 @@ demand (``engine_lookup``).
 
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
+from functools import cache
 import random
 
 from finnish_core.forms import (
     NOUN_CASES,
     NOUN_NUMBERS,
+    PROMPT_FORM_IDS,
     VERB_PARTICIPLES,
     VERB_PERSONS,
     VERB_TENSES_MOODS,
@@ -53,6 +55,31 @@ def _answers(values: Iterable[str]) -> tuple[str, ...]:
     return tuple(dict.fromkeys(value for value in values if value))
 
 
+def shows_its_answer(question: Question) -> bool:
+    """Whether the prompt already is an accepted answer, so the question is free.
+
+    The nominative singular of a noun or adjective is its dictionary form, the
+    prompt; other forms can be spelled like it too.
+    """
+    prompt = question.word.strip().casefold()
+    return any(answer.strip().casefold() == prompt for answer in question.answers)
+
+
+def asks_only_the_prompt(settings: DrillSettings) -> bool:
+    """Whether the settings ask nothing but the form every prompt shows.
+
+    A noun drill of the nominative singular alone has no questions to ask.
+    """
+    if settings.drill != "noun":
+        return False
+    combinations = noun_combinations(
+        _labels(NOUN_CASES, settings.selections["cases"]),
+        _labels(NOUN_NUMBERS, settings.selections["numbers"]),
+    )
+    tags = {get_noun_tag(case, number) for case, number in combinations}
+    return bool(tags) and tags <= PROMPT_FORM_IDS
+
+
 def _candidate_indices(total: int, maximum: int, rng) -> Iterable[int]:
     if total <= maximum:
         return range(total)
@@ -74,7 +101,11 @@ def _build_from_candidates(
     def scan(indices, *, stop_after_first: bool = False) -> bool:
         for index in indices:
             question = make_question(index)
-            if question is None or question.id in seen_ids:
+            if (
+                question is None
+                or question.id in seen_ids
+                or shows_its_answer(question)
+            ):
                 continue
             seen_ids.add(question.id)
             pool.append(question)
@@ -274,6 +305,7 @@ def build_pool(
     raise ValueError(f"unknown drill {settings.drill!r}")
 
 
+@cache
 def _form_targets(pos: str) -> dict[str, tuple[str, str, str]]:
     """Map each form id of a part of speech to (kind, target, question-id tail)."""
     if pos == "V":
@@ -312,8 +344,17 @@ def question_for(
     """One question asking ``entry`` in ``form_id``, as the pool builders make it.
 
     Returns ``None`` when the form id doesn't belong to the word's part of
-    speech or the word has no answers for it.
+    speech, the word has no answers for it, or the prompt is one of them.
     """
+    question = _question(entry, form_id, forms)
+    if question is None or shows_its_answer(question):
+        return None
+    return question
+
+
+def _question(
+    entry: VocabularyEntry, form_id: str, forms: FormLookup
+) -> Question | None:
     pos = entry.get("pos", "N")
     target = _form_targets(pos).get(form_id)
     answers = _answers(forms(entry, form_id))
