@@ -210,14 +210,14 @@ confirmation. A cancelled or failed import never changes your existing sets.
 
 ### Resolving ambiguous words
 
-Some words have more than one analysis. For example, *kuusi* means both "six"
-and "spruce". These words are rejected until you resolve them in an overrides
-file. The file maps each Finnish word to its lemma and part of speech (`N`,
+Some words have more than one analysis. For example, *tulet* is a form of
+*tulla* ("you come") and the plural of *tuli* ("fires"). These words are
+rejected until you resolve them in an overrides file. The file maps each Finnish word to its lemma and part of speech (`N`,
 `A`, or `V`), or to `null` to leave it out:
 
 ```json
 {
-  "kuusi": {"lemma": "kuusi", "pos": "N"},
+  "tulet": {"lemma": "tulla", "pos": "V"},
   "pois": null
 }
 ```
