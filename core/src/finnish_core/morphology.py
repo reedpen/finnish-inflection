@@ -1,8 +1,10 @@
 """Inflection services backed by an injectable morphology adapter."""
 
 import logging
+import ssl
 from collections.abc import Callable
 from functools import lru_cache
+from pathlib import Path
 from typing import Any, Protocol
 
 from finnish_core.forms import get_noun_tag, get_participle_tag, get_verb_tag
@@ -42,7 +44,15 @@ class UralicNlpAdapter:
         return bool(self._api.is_language_installed(language))
 
     def download(self, language: str) -> Any:
-        return self._api.download(language)
+        # uralicNLP's download() swaps in an unverified HTTPS context for the
+        # whole process and never restores it; put the original back, so later
+        # HTTPS requests (such as the CLI's online vocabulary sets) still check
+        # certificates.
+        context_factory = ssl._create_default_https_context
+        try:
+            return self._api.download(language)
+        finally:
+            ssl._create_default_https_context = context_factory
 
     def generate(self, query: str, language: str) -> list[tuple[Any, ...]]:
         return self._api.generate(query, language)
@@ -52,6 +62,28 @@ class UralicNlpAdapter:
 
     def lemmatize(self, word: str, language: str) -> list[str]:
         return self._api.lemmatize(word, language)
+
+    # Model-management operations used by finnish_core.model. They are not
+    # part of MorphologyAdapter: only the real model has files to verify.
+
+    def model_dir(self, language: str) -> Path | None:
+        """Return the folder uralicNLP loads ``language`` from, or None."""
+        # uralicNLP exposes its folder lookup only under this name-mangled
+        # alias (used by its own CG3 module). It picks the newer of
+        # <site-packages>/uralicNLP/models/<lang> and ~/.uralicnlp/<lang>.
+        found = self._api._Cg3__where_models(language, safe=True)
+        return Path(found) if found else None
+
+    def model_source(self, language: str) -> str:
+        """Return the URL uralicNLP downloads ``language`` from."""
+        return f"{self._api.download_server_url}{language}/"
+
+    def uninstall(self, language: str) -> None:
+        self._api.uninstall(language)
+        # is_language_installed() caches positive answers for the process.
+        cache = getattr(self._api, "language_installed_cache", None)
+        if isinstance(cache, list) and language in cache:
+            cache.remove(language)
 
 
 class InflectionEngine:

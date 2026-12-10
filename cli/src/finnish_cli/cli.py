@@ -101,6 +101,17 @@ def build_parser() -> argparse.ArgumentParser:
         "--yes", action="store_true", help="install each update without prompting"
     )
 
+    model = commands.add_parser(
+        "model", help="check or reinstall the Finnish morphology model"
+    )
+    model_actions = model.add_subparsers(dest="model_command", required=True)
+    model_actions.add_parser(
+        "check", help="check the installed model against the tested one"
+    )
+    model_actions.add_parser(
+        "reinstall", help="delete and download the model again (about 370 MB)"
+    )
+
     actions.add_parser("list", help="list the built-in and custom vocabulary sets")
     select = actions.add_parser("select", help="select a set for future drills")
     select.add_argument("name", help="set name, or default")
@@ -287,12 +298,31 @@ def _run_vocab(args: argparse.Namespace) -> int:
     return 0
 
 
+def _run_model(args: argparse.Namespace) -> int:
+    from finnish_cli.engine import check_model_now, reinstall_model_now
+
+    if args.model_command == "reinstall":
+        print(
+            "Reinstalling the Finnish model (about 370 MB). This may take a few minutes…"
+        )
+        notice = reinstall_model_now()
+    else:
+        notice = check_model_now()
+    if notice is None:
+        print("The Finnish model is the one this version was tested with.")
+        return 0
+    print(notice.message, file=sys.stderr if notice.level == "warning" else sys.stdout)
+    return 1 if notice.level == "warning" else 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
     try:
         if args.command == "vocab":
             return _run_vocab(args)
+        if args.command == "model":
+            return _run_model(args)
         from finnish_cli.app import main as interactive_main
 
         return interactive_main(debug=args.debug) or 0

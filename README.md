@@ -281,6 +281,25 @@ disk space, and write permissions for the UralicNLP data directory, then try
 again. For a full traceback, run `finnish-drill --debug` or set
 `FINNISH_DRILL_DEBUG=1`.
 
+**A red "Model check failed" panel appears at startup.** The Finnish model on
+your computer is not the one this version was tested with, so some answers
+may be marked right or wrong differently. The drill still runs. To fix it,
+reinstall the model (about 370 MB):
+
+```bash
+finnish-drill model reinstall
+```
+
+`finnish-drill model check` checks again without downloading. If the warning
+is still there after a fresh reinstall, the model published online has
+changed since this version was released (UralicNLP downloads it from an
+unversioned "nightly" address). Update finnish-drill, or wait for a new
+release; until then, some answers may differ from the tested ones.
+
+A dim "Note: the Finnish model differs…" line means only model files the
+drill doesn't use have changed. Answers are unaffected, and you don't need to
+do anything.
+
 **"No playable questions match that setup."** The selected forms produced no
 answers for the current vocabulary. For example, you may have chosen a verb
 type that has no verbs in the active set. Select more forms or switch
@@ -299,7 +318,21 @@ uv run pytest -m integration     # uses the real Finnish model (download it firs
 uv run ruff check core cli
 uv run ruff format --check core cli
 uv run python -m finnish_cli     # run the drill from the checkout
+uv run python -m finnish_core.model --check   # installed model == tested model?
 ```
+
+**The model is pinned by a manifest.** `core/pyproject.toml` bounds uralicNLP
+to 2.1.x (2.2 downloads a different set of files), and
+`core/src/finnish_core/model_manifest.json` records the name, size and SHA-256
+of every model file the answers were tested against. Three of them decide
+answers (`finnish_core.model.ANSWER_FILES`: `analyser`, `generator-norm`,
+`metadata.json`); a change there is a mismatch. A change in any other file is
+"drift", reported as a note. `--check` exits 0 when the answer files match
+(add `--strict` to also fail on drift), 1 on a mismatch and 2 if no model is
+installed. `--reinstall` deletes and downloads the model again, then checks it.
+To adopt a new model on purpose, install it, run the integration tests and
+`starter.build --check --validate-model`, then record it with
+`uv run python -m finnish_core.model --write` and commit the manifest.
 
 CI runs ruff and the hermetic suite on Python 3.11 and 3.14. It also builds
 both packages and smoke-tests the installed command outside the checkout.
@@ -332,7 +365,8 @@ examples/   sample import files
 ```
 
 The core does no printing, file, or network access of its own; front ends pass
-in the morphology model. Tests live in `core/tests` and `cli/tests`
+in the morphology model. The one opt-in exception is `finnish_core.model`, which
+reads and hashes the installed model files and has a command-line entry point. Tests live in `core/tests` and `cli/tests`
 (integration tests are marked `integration`).
 
 ### Maintaining the starter vocabulary

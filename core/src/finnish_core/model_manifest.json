@@ -1,0 +1,62 @@
+{
+  "languages": {
+    "fin": {
+      "uralicnlp": "2.1.0",
+      "source": "http://models.uralicnlp.com/nightly/fin/",
+      "files": {
+        "analyser": {
+          "size": 25619439,
+          "sha256": "c910d143fb235d146bb7104613175b82e0c5a763697f57a87b4a6966c6713fd0"
+        },
+        "analyser-dict": {
+          "size": 25957425,
+          "sha256": "79cd6f86d9db9d834aa983d294d52766ad8658d86e34f5a57e1823e9b47e914c"
+        },
+        "analyser-norm": {
+          "size": 25442365,
+          "sha256": "d87ccc8fa0e25e87ec3cab0f92f5a0349389f0fb7b9e29b00213d627d1dcbc03"
+        },
+        "analyzer.pt": {
+          "size": 35433020,
+          "sha256": "fbc83ee8b81ef4e103951065d7385be34531a614506c5d81ff76d3758e06a125"
+        },
+        "cg": {
+          "size": 325057,
+          "sha256": "bee9280b15b0e6bbc2eaf60a2202f9dbf7f34d4f1466d8137edfa893e36212a7"
+        },
+        "dictionary.json": {
+          "size": 70415140,
+          "sha256": "8054772c0794c8e5bcc2fd5c91bd2d48191552b4948cb26ee6b0f6bad07cdb94"
+        },
+        "generator": {
+          "size": 24617189,
+          "sha256": "1a3af5c5fa3e04a0a3a35e97acd14bfe433761d365d8c19ced516888d0f2d897"
+        },
+        "generator-desc": {
+          "size": 24904140,
+          "sha256": "afb30ecdc75c7c9aec9d0a3ba2b97f537e3782d5146b8848c63b3ed4f12aba5e"
+        },
+        "generator-norm": {
+          "size": 24796094,
+          "sha256": "a70fc5dce229e0db1cf8023e3a0ae57648f83e31ff000ed47dc08d74aa629049"
+        },
+        "generator.pt": {
+          "size": 35499938,
+          "sha256": "51bcf0c57121d29a01a2402583ea86b370e46fa49c403e909711679e3fa838d8"
+        },
+        "lemmatizer.pt": {
+          "size": 35380195,
+          "sha256": "f723cac03991c65597cdc62eab096221eda987d2f29cc63db0c67d86a544d9fd"
+        },
+        "metadata.json": {
+          "size": 522,
+          "sha256": "bb00858856f71cf65707f328723ae316a541e47e8fa807e9830e79916ba7d17d"
+        },
+        "morpher-gt-desc.hfstol": {
+          "size": 58800543,
+          "sha256": "f5faea574f1c209ff88069e03fbae9db33e30bab8c4a719b0322c8486fd45cf2"
+        }
+      }
+    }
+  }
+}

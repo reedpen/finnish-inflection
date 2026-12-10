@@ -16,7 +16,7 @@ classifiers = [
 ]
 dependencies = [
     "fsrs>=6.3,<7",
-    "uralicnlp>=2.1.0",
+    "uralicnlp>=2.1,<2.2",
 ]
 
 [build-system]
