@@ -264,3 +264,40 @@ def test_form_labels():
     assert form_label("+A+Com+PxSg3") == "Comitative (-ineen)"
     assert form_label("+V+Pss+Ind+Prt+Pe4") == "Past, Passive"
     assert form_label("+X") == "+X"
+
+
+def test_questions_show_the_dictionary_form_not_the_uploaded_spelling():
+    """An inflected upload (``kissaa``, ``tulet``) must not be the prompt (#25)."""
+    from finnish_core.questions import build_pool, question_for
+    from finnish_core.settings import parse_settings
+
+    noun = {"fin": "kissaa", "lemma": "kissa", "eng": "cat", "pos": "N"}
+    verb = {
+        "fin": "tulet",
+        "lemma": "tulla",
+        "eng": "you come",
+        "pos": "V",
+        "verb_type": 3,
+    }
+    drills = [
+        {"drill": "noun", "selections": {"cases": ["+Par"], "numbers": ["+Sg"]}},
+        {
+            "drill": "verb",
+            "selections": {"types": ["3"], "tenses": ["+Ind+Prs"], "persons": ["+Sg2"]},
+        },
+        {
+            "drill": "participle",
+            "selections": {
+                "participles": ["+V+Act+PrsPrc"],
+                "cases": ["+Gen"],
+                "numbers": ["+Sg"],
+            },
+        },
+    ]
+    for raw in drills:
+        pool = build_pool(parse_settings(raw), [noun, verb], _echo)
+        assert pool, raw
+        for question in pool:
+            assert question.word == question.lemma
+            entry = noun if question.pos == "N" else verb
+            assert question_for(entry, question.form_id, _echo).word == question.lemma

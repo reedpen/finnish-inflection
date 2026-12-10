@@ -32,6 +32,10 @@ class Question:
     ``lemma`` and ``pos`` identify the word (the same key vocabulary documents
     use) and ``form_id`` the form, so attempts can be recorded against stable
     ids rather than display text.
+
+    ``word`` is the prompt: always the dictionary form (the lemma), never the
+    spelling the word was listed under, which may be an inflected form and
+    even the answer itself.
     """
 
     id: str
@@ -118,7 +122,7 @@ def build_noun_pool(
         return Question(
             id=question_id,
             kind="Word",
-            word=word["fin"],
+            word=lemma,
             translation=word.get("eng", ""),
             target=f"{case}{display_number}",
             answers=answers,
@@ -156,7 +160,7 @@ def build_verb_pool(
         return Question(
             id=f"verb:{lemma}:{tense}:{person}",
             kind="Verb",
-            word=word["fin"],
+            word=lemma,
             translation=word.get("eng", ""),
             target=f"{tense}, {person}",
             answers=answers,
@@ -202,7 +206,7 @@ def build_participle_pool(
         return Question(
             id=question_id,
             kind="Verb",
-            word=word["fin"],
+            word=lemma,
             translation=word.get("eng", ""),
             target=f"{participle}, {case}{display_number}",
             answers=answers,
@@ -325,7 +329,7 @@ def question_for(
     return Question(
         id=question_id,
         kind=kind,
-        word=entry["fin"],
+        word=lemma,
         translation=entry.get("eng", ""),
         target=label,
         answers=answers,
