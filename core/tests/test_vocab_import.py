@@ -96,6 +96,14 @@ def test_parse_rows_detects_common_export_formats(text):
     assert problems == []
 
 
+def test_parse_rows_splits_on_a_quote_separator_without_quoting():
+    # Python 3.14's csv rejects a delimiter equal to the quote character.
+    rows, problems = parse_rows('#separator:"\nkoira"dog\n"puhua"to speak\n')
+
+    assert rows == [("koira", "dog")]
+    assert [problem["fin"] for problem in problems] == ["(line 3)"]
+
+
 def test_parse_rows_reports_a_bad_line_without_failing_the_list():
     rows, problems = parse_rows("koira;dog\nkissa\ntalo;house\n")
 

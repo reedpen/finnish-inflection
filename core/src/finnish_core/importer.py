@@ -217,9 +217,14 @@ def read_table(text: str) -> WordTable:
     delimiter = delimiter or _detect_delimiter([line for _, line in lines])
 
     def cells(number: int, line: str) -> list[str]:
+        if delimiter == '"':
+            # "#separator:\"" makes the quote character the separator, so nothing
+            # can be quoted. csv can't express that: Python 3.14 rejects it, and
+            # earlier versions still read a leading '"' as an opening quote.
+            return line.split(delimiter)
         try:
             return next(csv.reader([line], delimiter=delimiter))
-        except csv.Error as error:  # e.g. a field over csv's size limit
+        except (csv.Error, ValueError) as error:  # e.g. a field over the size limit
             raise VocabularyError(
                 f"line {number}: could not read it ({error})"
             ) from error
