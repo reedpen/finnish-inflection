@@ -330,6 +330,20 @@ def _gloss_preference(english_hint: str) -> str | None:
     return None
 
 
+def gloss_contradicts(pos: str, english: str, *, verbs_marked: bool) -> bool:
+    """Whether the English gloss suggests a word isn't the part of speech ``pos``.
+
+    A gloss starting "to " reads as a verb, so it contradicts a noun or an
+    adjective. When the list marks its verbs that way (``verbs_marked``), a verb
+    whose gloss doesn't start with "to " is suspect too: "talloo, house" read as
+    the verb talloa (to trample) is a misspelling of talo.
+    """
+    verb_gloss = english.strip().casefold().startswith("to ")
+    if pos == "V":
+        return verbs_marked and not verb_gloss
+    return verb_gloss
+
+
 def analyze_word(
     word: str, english_hint: str, morphology: "MorphologyAdapter"
 ) -> WordAnalysis:

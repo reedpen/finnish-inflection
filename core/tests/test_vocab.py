@@ -6,6 +6,7 @@ from finnish_core.vocab import (
     analysis_candidates,
     analyze_word,
     categorize_word,
+    gloss_contradicts,
     make_vocabulary_document,
     packaged_default_document,
     validate_vocabulary_document,
@@ -215,3 +216,20 @@ def test_real_model_imports_capitalised_word_lists():
         ("Vesi", "vesi", "N"),
     ]
     assert preview.rejected == []
+
+
+@pytest.mark.parametrize(
+    ("pos", "english", "verbs_marked", "expected"),
+    [
+        ("N", "to trample", False, True),
+        ("A", "To Be Big", False, True),
+        ("N", "house", True, False),
+        ("V", "to speak", True, False),
+        ("V", "house", True, True),
+        # A list that doesn't write "to ..." for its verbs says nothing.
+        ("V", "house", False, False),
+        ("N", "tomato", False, False),
+    ],
+)
+def test_a_gloss_can_contradict_the_reading(pos, english, verbs_marked, expected):
+    assert gloss_contradicts(pos, english, verbs_marked=verbs_marked) is expected
