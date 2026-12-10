@@ -11,7 +11,7 @@ console = Console()
 def main(*, debug: bool = False):
     try:
         # Import inside try block so we can see loading message
-        from finnish_cli.store import load_book_of_mormon_vocab
+        from finnish_cli.store import load_active_vocab
         from finnish_cli.engine import ensure_model_downloaded
         from finnish_cli.ui.menu import run_menu
 
@@ -19,7 +19,7 @@ def main(*, debug: bool = False):
             "[bold green]Loading NLP model & vocabulary...[/bold green]", spinner="dots"
         ):
             ensure_model_downloaded("fin")
-            nouns, verbs = load_book_of_mormon_vocab()
+            nouns, verbs = load_active_vocab()
 
         console.print(
             f"[dim]Loaded {len(nouns)} nouns/adjectives and {len(verbs)} verbs.[/dim]"

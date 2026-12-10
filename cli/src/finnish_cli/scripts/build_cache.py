@@ -39,7 +39,7 @@ def _cache_inputs(source: bytes, overrides: bytes, strict: bool) -> tuple[bytes,
 
 def build_cache(
     input_filepath: str,
-    output_filepath: str = "data/vocab_cache.json",
+    output_filepath: str = "vocab_cache.json",
     *,
     morphology: "MorphologyAdapter | None" = None,
     overrides_path: str | None = None,
@@ -113,7 +113,7 @@ def build_cache(
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("input")
-    parser.add_argument("--output", default="data/vocab_cache.json")
+    parser.add_argument("--output", default="vocab_cache.json")
     parser.add_argument("--overrides")
     parser.add_argument("--report")
     parser.add_argument("--allow-rejected", action="store_true")

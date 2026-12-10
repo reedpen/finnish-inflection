@@ -207,10 +207,10 @@ class VocabularyStore:
             self.selection_path.unlink(missing_ok=True)
 
 
-def load_book_of_mormon_vocab(
+def load_active_vocab(
     filepath: str | None = None,
 ) -> tuple[list[VocabularyEntry], list[VocabularyEntry]]:
-    """Compatibility API returning nouns/adjectives and verbs from the active set."""
+    """Load the active vocabulary set and split it into nouns/adjectives and verbs."""
     if filepath:
         document = load_vocabulary_document(filepath)
     else:
@@ -225,11 +225,11 @@ def load_book_of_mormon_vocab(
 
 
 def get_nouns_list() -> list[VocabularyEntry]:
-    return load_book_of_mormon_vocab()[0]
+    return load_active_vocab()[0]
 
 
 def get_verbs_list() -> list[VocabularyEntry]:
-    return load_book_of_mormon_vocab()[1]
+    return load_active_vocab()[1]
 
 
 def get_verbs_by_type(verb_types: list[int]) -> list[VocabularyEntry]:

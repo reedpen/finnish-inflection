@@ -195,6 +195,6 @@ def test_runtime_warns_and_uses_packaged_default_after_selected_set_corruption(
     monkeypatch.setattr(vocab_module, "VocabularyStore", lambda: store)
 
     with pytest.warns(RuntimeWarning, match="Using the default set"):
-        nouns, verbs = vocab_module.load_book_of_mormon_vocab()
+        nouns, verbs = vocab_module.load_active_vocab()
 
     assert nouns and verbs
