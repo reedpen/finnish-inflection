@@ -314,7 +314,7 @@ dependencies = [
 [package.metadata]
 requires-dist = [
     { name = "fsrs", specifier = ">=6.3,<7" },
-    { name = "uralicnlp", specifier = ">=2.1.0" },
+    { name = "uralicnlp", specifier = ">=2.1,<2.2" },
 ]
 
 [[package]]
