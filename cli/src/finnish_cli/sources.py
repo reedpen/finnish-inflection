@@ -78,13 +78,17 @@ def analyze_vocabulary_source(
     """
     from finnish_core.morphology import InflectionEngine, UralicNlpAdapter
 
-    from finnish_cli.engine import announce_download
+    from finnish_cli.engine import announce_download, require_verified_model
 
     data = read_source(source)
     morphology = morphology or UralicNlpAdapter()
     InflectionEngine(morphology).ensure_model_downloaded(
         "fin", on_download=announce_download
     )
+    if isinstance(morphology, UralicNlpAdapter):
+        # Raises ModelRejected (a VocabularyError) if the answer files fail
+        # the manifest check: don't analyze words with an unverified model.
+        require_verified_model("fin")
     return analyze_vocabulary(
         data,
         morphology,

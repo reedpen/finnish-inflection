@@ -9,6 +9,10 @@ dependencies = ["finnish-inflection-core", "finnish-inflection-cli"]
 
 [tool.uv]
 package = false
+# mcp is an unused dependency of uralicnlp (its optional MCP server). Keep it on
+# a patched 1.x: 1.30.0 fixes known advisories, and 2.x pulls in a new HTTP
+# stack (httpx2) for no benefit to this project.
+constraint-dependencies = ["mcp>=1.30,<2"]
 
 [tool.uv.workspace]
 members = ["core", "cli"]
@@ -19,7 +23,7 @@ finnish-inflection-cli = { workspace = true }
 
 [dependency-groups]
 dev = [
-    "pytest>=9.0.2",
+    "pytest>=9.0.3",
     "ruff>=0.15.21",
 ]
 

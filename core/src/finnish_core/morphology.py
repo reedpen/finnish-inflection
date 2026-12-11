@@ -2,6 +2,8 @@
 
 import logging
 import ssl
+import threading
+from collections import OrderedDict
 from collections.abc import Callable
 from functools import lru_cache
 from pathlib import Path
@@ -26,11 +28,49 @@ class MorphologyAdapter(Protocol):
     def lemmatize(self, word: str, language: str) -> list[str]: ...
 
 
-class UralicNlpAdapter:
-    """Lazy boundary around :mod:`uralicNLP`'s module-level API."""
+CACHE_SIZE = 10_000
+"""Analyses (and, separately, generated forms) a :class:`UralicNlpAdapter` keeps."""
 
-    def __init__(self, api: Any | None = None) -> None:
+
+class BoundedCache:
+    """A thread-safe least-recently-used map holding at most ``maxsize`` items."""
+
+    def __init__(self, maxsize: int) -> None:
+        self.maxsize = maxsize
+        self._items: OrderedDict[Any, Any] = OrderedDict()
+        self._lock = threading.Lock()
+
+    def __len__(self) -> int:
+        return len(self._items)
+
+    def get(self, key: Any) -> Any | None:
+        with self._lock:
+            value = self._items.get(key)
+            if value is not None:
+                self._items.move_to_end(key)
+            return value
+
+    def put(self, key: Any, value: Any) -> None:
+        with self._lock:
+            self._items[key] = value
+            self._items.move_to_end(key)
+            while len(self._items) > self.maxsize:
+                self._items.popitem(last=False)
+
+
+class UralicNlpAdapter:
+    """Lazy boundary around :mod:`uralicNLP`'s module-level API.
+
+    Analyses and generated forms are cached here, in bounded LRU caches. The
+    transducers' own memo (pyhfst's ``Hfst.mem``, which keeps every string
+    ever looked up for the life of the process) is turned off, so a
+    long-running server's memory doesn't grow with every word anyone uploads.
+    """
+
+    def __init__(self, api: Any | None = None, cache_size: int = CACHE_SIZE) -> None:
         self._configured_api = api
+        self._analyses = BoundedCache(cache_size)
+        self._generated = BoundedCache(cache_size)
 
     @property
     def _api(self) -> Any:
@@ -48,6 +88,12 @@ class UralicNlpAdapter:
         # whole process and never restores it; put the original back, so later
         # HTTPS requests (such as the CLI's online vocabulary sets) still check
         # certificates.
+        #
+        # The download itself is plain HTTP (download_server_url): as of
+        # 2026-12 models.uralicnlp.com is GitHub Pages without HTTPS (its
+        # certificate is for *.github.io), so an https:// URL can't be
+        # verified. Integrity comes from finnish_core.model's manifest check,
+        # which front ends must pass before they use the model.
         context_factory = ssl._create_default_https_context
         try:
             return self._api.download(language)
@@ -55,10 +101,43 @@ class UralicNlpAdapter:
             ssl._create_default_https_context = context_factory
 
     def generate(self, query: str, language: str) -> list[tuple[Any, ...]]:
-        return self._api.generate(query, language)
+        return self._cached(self._generated, self._api.generate, query, language)
 
     def analyze(self, word: str, language: str) -> list[tuple[Any, ...]]:
-        return self._api.analyze(word, language)
+        return self._cached(self._analyses, self._api.analyze, word, language)
+
+    def _cached(
+        self,
+        cache: BoundedCache,
+        lookup: Callable[[str, str], list[tuple[Any, ...]]],
+        query: str,
+        language: str,
+    ) -> list[tuple[Any, ...]]:
+        key = (query, language)
+        results = cache.get(key)
+        if results is None:
+            results = tuple(
+                tuple(result) if isinstance(result, list) else result
+                for result in lookup(query, language)
+            )
+            self._forget_transducer_memos()
+            cache.put(key, results)
+        return list(results)
+
+    def _forget_transducer_memos(self) -> None:
+        """Turn off and empty the memo of every transducer uralicNLP loaded."""
+        for name in ("analyzer_cache", "generator_cache"):
+            loaded = getattr(self._api, name, None)
+            if not isinstance(loaded, dict):
+                continue
+            for transducers in list(loaded.values()):
+                if not isinstance(transducers, list):
+                    transducers = [transducers]
+                for transducer in transducers:
+                    memo = getattr(transducer, "mem", None)
+                    if isinstance(memo, dict):
+                        transducer.cache = False
+                        memo.clear()
 
     def lemmatize(self, word: str, language: str) -> list[str]:
         return self._api.lemmatize(word, language)

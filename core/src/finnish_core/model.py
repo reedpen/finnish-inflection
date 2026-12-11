@@ -11,7 +11,9 @@ The rest of this module is the one documented, opt-in exception to the core's
 "no I/O" rule: it reads and hashes the installed model files, reads and writes
 the manifest, and has a command-line entry point. Where the model lives comes
 from the morphology adapter (:meth:`UralicNlpAdapter.model_dir`). Front ends
-decide what to do with the result (the CLI and server warn; they don't crash).
+decide what to do with the result: the CLI refuses a model whose
+:data:`ANSWER_FILES` don't match (``affects_answers``), since uralicNLP
+downloads it over plain HTTP with no checksum of its own.
 
 Command line::
 

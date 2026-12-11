@@ -6,6 +6,7 @@ from prompt_toolkit import PromptSession
 from prompt_toolkit.history import InMemoryHistory
 from rich.console import Console
 
+from finnish_cli.display import markup_safe as safe
 from finnish_cli.interaction import InputAction, parse_input
 from finnish_core.hints import check_answer, get_hint
 from finnish_core.questions import Question
@@ -45,9 +46,10 @@ def ask_question(
     prompt_session = prompt_session or session
     output = output or console
     output.print(
-        f"\n[bold blue]{question.kind}:[/bold blue] {question.word} ({question.translation})"
+        f"\n[bold blue]{safe(question.kind)}:[/bold blue] "
+        f"{safe(question.word)} ({safe(question.translation)})"
     )
-    output.print(f"[bold blue]Target:[/bold blue] {question.target}")
+    output.print(f"[bold blue]Target:[/bold blue] {safe(question.target)}")
     output.print(f"[dim]{COMMAND_HELP}[/dim]")
 
     hints = 0
@@ -66,7 +68,7 @@ def ask_question(
         if action == InputAction.HINT:
             hints += 1
             output.print(
-                f"[yellow]Hint: {get_hint(hints, last_attempt, question.answers)}[/yellow]"
+                f"[yellow]Hint: {safe(get_hint(hints, last_attempt, question.answers))}[/yellow]"
             )
         elif action == InputAction.SKIP:
             return AnswerOutcome.skipped(attempts, hints), _answer_message(question)
@@ -85,9 +87,7 @@ def ask_question(
 
 
 def _answer_message(question: Question) -> str:
-    return (
-        f"The correct form(s): [bold green]{', '.join(question.answers)}[/bold green]"
-    )
+    return f"The correct form(s): [bold green]{safe(', '.join(question.answers))}[/bold green]"
 
 
 def run_practice_session(
@@ -101,8 +101,8 @@ def run_practice_session(
     exit_action = SessionAction.COMPLETE
     while question := practice.next_question():
         clear_terminal()
-        console.print(f"[bold magenta]--- {title} ---[/bold magenta]")
-        console.print(f"[dim]Progress: {practice.progress}[/dim]")
+        console.print(f"[bold magenta]--- {safe(title)} ---[/bold magenta]")
+        console.print(f"[dim]Progress: {safe(practice.progress)}[/dim]")
         if feedback:
             console.print(feedback)
         outcome, feedback = ask_question(question)
@@ -112,5 +112,5 @@ def run_practice_session(
             break
 
     summary = practice.summary(exit_action)
-    console.print(f"\n[bold cyan]{summary}[/bold cyan]")
+    console.print(f"\n[bold cyan]{safe(summary)}[/bold cyan]")
     return SessionResult(exit_action, summary)

@@ -45,6 +45,54 @@ class VocabularyError(ValueError):
     """A vocabulary file is invalid or a requested set operation is unsafe."""
 
 
+MAX_WORD_LENGTH = 64
+"""The longest text the model is asked to analyze, in characters.
+
+The analyzer (pure-Python pyhfst) slows down quadratically with length and
+recurses once per character, failing with a RecursionError from roughly 150
+characters. Finnish's longest dictionary words are around 30 characters, so 64
+leaves room for long compounds while keeping each analysis to milliseconds.
+"""
+
+# Unicode categories dropped from user text: control characters (Cc), format
+# characters such as bidi overrides, zero-width marks and the BOM (Cf), and
+# lone surrogates (Cs). Whitespace controls (tab, newline) become a space.
+_DROPPED_CATEGORIES = {"Cc", "Cf", "Cs"}
+
+
+def clean_text(text: str) -> str:
+    """Normalize user text to NFC and drop control and format characters.
+
+    Stops bidi overrides (U+202E) from visually reordering a title or word and
+    keeps NUL and other control characters out of stored words and logs.
+    """
+    text = unicodedata.normalize("NFC", text)
+    if text.isprintable():
+        return text
+    return "".join(
+        " "
+        if char.isspace()
+        else ""
+        if unicodedata.category(char) in _DROPPED_CATEGORIES
+        else char
+        for char in text
+    )
+
+
+_LEMMA = re.compile(r"[^\W\d_](?:[\w' -]*\w)?")
+
+
+def is_valid_lemma(lemma: str) -> bool:
+    """Whether ``lemma`` can be a dictionary form given to the generator.
+
+    Letters, digits, apostrophes, hyphens and spaces, starting with a letter,
+    at most :data:`MAX_WORD_LENGTH` characters. This keeps the transducer's
+    own syntax (``+`` tags, ``#`` compound boundaries, ``<>`` symbols) out of
+    queries built from a lemma.
+    """
+    return len(lemma) <= MAX_WORD_LENGTH and bool(_LEMMA.fullmatch(lemma))
+
+
 class VocabularyEntry(TypedDict):
     """One validated word available to question builders."""
 
@@ -229,7 +277,13 @@ def _parse_analysis(word: str, analysis: str) -> Reading | None:
 
 
 def word_readings(word: str, morphology: "MorphologyAdapter") -> list[Reading]:
-    """Every supported reading of ``word``, in the model's order."""
+    """Every supported reading of ``word``, in the model's order.
+
+    A word over :data:`MAX_WORD_LENGTH` characters has none: it is never sent
+    to the model.
+    """
+    if len(word) > MAX_WORD_LENGTH:
+        return []
     readings = []
     for analysis in morphology.analyze(word, "fin") or []:
         text = analysis[0] if isinstance(analysis, (tuple, list)) else str(analysis)
@@ -249,8 +303,11 @@ def is_known_word(word: str, morphology: "MorphologyAdapter") -> bool:
 
     The model doesn't guess: a word it doesn't know gets no analysis, or itself
     back with no tags. A word in capitals is also tried in lower case. Readings
-    only as an acronym, abbreviation or Roman numeral don't count.
+    only as an acronym, abbreviation or Roman numeral don't count. A word over
+    :data:`MAX_WORD_LENGTH` characters is never sent to the model.
     """
+    if len(word) > MAX_WORD_LENGTH:
+        return False
     for candidate in dict.fromkeys((word, word.casefold())):
         try:
             analyses = morphology.analyze(candidate, "fin") or []

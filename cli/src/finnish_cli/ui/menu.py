@@ -18,6 +18,7 @@ from finnish_core.forms import (
     VERB_TENSES_MOODS,
     VERB_TYPES,
 )
+from finnish_cli.display import markup_safe as safe
 from finnish_cli.engine import ENGINE
 from finnish_cli.interaction import NavigationAction
 from finnish_cli.settings_store import SettingsStore
@@ -119,7 +120,10 @@ def run_menu():
         except (KeyboardInterrupt, EOFError):
             console.print("\n[yellow]Returning to the main menu.[/yellow]")
         except Exception as error:
-            console.print(f"\n[red]Could not run this drill: {error}[/red]")
+            console.print(
+                f"\n[red]Could not run this drill: "
+                f"{safe(error, keep_newlines=True)}[/red]"
+            )
             console.input("Press Enter to return to the main menu...")
 
 
@@ -283,7 +287,8 @@ def _run_pool(configuration, builder, title: str) -> NavigationAction:
             pool = builder(configuration)
     except Exception as error:
         console.print(
-            f"[red]Could not prepare questions: {error}[/red]\n"
+            f"[red]Could not prepare questions: "
+            f"{safe(error, keep_newlines=True)}[/red]\n"
             "[yellow]Check the selected filters or model installation, then try again.[/yellow]"
         )
         console.input("Press Enter to reconfigure...")

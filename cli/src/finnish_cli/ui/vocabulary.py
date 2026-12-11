@@ -4,6 +4,8 @@ from InquirerPy import inquirer
 from rich.console import Console
 
 from finnish_core.importer import column_summary, preview_rows, preview_summary
+from finnish_cli.display import markup_safe as safe
+from finnish_cli.display import sanitize_terminal as clean
 from finnish_cli.remote import (
     RemoteRepository,
     analyze_remote_set,
@@ -36,7 +38,7 @@ def _print_vocabulary_listing(store: VocabularyStore) -> None:
     console.print("\n[bold]Vocabulary sets[/bold]")
     for item in vocabulary_listing(store):
         marker = "[green]active[/green]" if item["selected"] else ""
-        console.print(f"  {item['name']}: {item['entries']} {marker}")
+        console.print(f"  {safe(item['name'])}: {safe(item['entries'])} {marker}")
 
 
 _STYLES = {
@@ -78,12 +80,13 @@ def _ask_path(message: str, instruction: str = "") -> str:
 
 
 def _review_and_install(store: VocabularyStore, name: str, preview) -> bool:
-    console.print(column_summary(preview.columns) + ".")
-    console.print(preview_summary(preview))
+    console.print(safe(column_summary(preview.columns) + "."))
+    console.print(safe(preview_summary(preview)))
     for row in preview_rows(preview):
-        style = _STYLES[row["status"]]
+        style = _STYLES.get(row["status"], "default")
         console.print(
-            f"[{style}]{row['status'].title()} {row['fin']}: {row['detail']}[/{style}]"
+            f"[{style}]{row['status'].title()} {safe(row['fin'])}: "
+            f"{safe(row['detail'])}[/{style}]"
         )
     if not preview.accepted:
         raise VocabularyError("no valid entries to install")
@@ -95,7 +98,7 @@ def _review_and_install(store: VocabularyStore, name: str, preview) -> bool:
         )
         return False
     store.install(name, preview.document, replace=replace)
-    console.print(f"[green]Installed vocabulary: {name}[/green]")
+    console.print(f"[green]Installed vocabulary: {safe(name)}[/green]")
     return True
 
 
@@ -143,23 +146,26 @@ def _browse_online(
     store: VocabularyStore, repository: RemoteRepository | None = None
 ) -> None:
     repository = repository or RemoteRepository()
-    with console.status(f"Fetching sets from {repository.repository}…"):
+    with console.status(f"Fetching sets from {safe(repository.repository)}…"):
         sets = repository.list_sets()
     if not sets:
-        console.print(f"[yellow]No sets found in {repository.repository}.[/yellow]")
+        console.print(
+            f"[yellow]No sets found in {safe(repository.repository)}.[/yellow]"
+        )
         return
     installed = installed_remote_sets(store)
     labels = {"new": "", "installed": "  ✓ installed", "update": "  ↻ update available"}
     choices = [
         {
-            "name": item.title + labels[remote_status(repository, item, installed)[0]],
+            "name": clean(item.title)
+            + labels[remote_status(repository, item, installed)[0]],
             "value": item,
         }
         for item in sets
     ]
     item = inquirer.select(
         keybindings=NAV_KEYBINDINGS,
-        message=f"Sets in {repository.repository}:",
+        message=f"Sets in {clean(repository.repository)}:",
         choices=[*choices, {"name": "Back", "value": None}],
     ).execute()
     if item is None:
@@ -188,10 +194,13 @@ def _update_online(
         name = update.local.name
         if update.remote is None:
             console.print(
-                f"[yellow]{name} is no longer in {repository.repository}; kept as is.[/yellow]"
+                f"[yellow]{safe(name)} is no longer in "
+                f"{safe(repository.repository)}; kept as is.[/yellow]"
             )
             continue
-        console.print(f"\n[bold]{name}[/bold] changed online ({update.remote.path})")
+        console.print(
+            f"\n[bold]{safe(name)}[/bold] changed online ({safe(update.remote.path)})"
+        )
         console.print(_ANALYZING)
         preview = analyze_remote_set(
             repository, update.remote, name=name, analyze=analyze_vocabulary_source
@@ -237,7 +246,7 @@ def manage_vocabulary(store: VocabularyStore | None = None) -> bool:
                 ).execute()
                 if name:
                     store.select(name)
-                    console.print(f"[green]Selected vocabulary: {name}[/green]")
+                    console.print(f"[green]Selected vocabulary: {safe(name)}[/green]")
             elif action == "remove":
                 if not custom:
                     console.print(
@@ -256,11 +265,15 @@ def manage_vocabulary(store: VocabularyStore | None = None) -> bool:
                     ).execute()
                 ):
                     store.remove(name)
-                    console.print(f"[green]Removed vocabulary: {name}[/green]")
+                    console.print(f"[green]Removed vocabulary: {safe(name)}[/green]")
         except (VocabularyError, OSError) as error:
-            console.print(f"[red]Could not update vocabulary: {error}[/red]")
+            console.print(
+                f"[red]Could not update vocabulary: "
+                f"{safe(error, keep_newlines=True)}[/red]"
+            )
         except Exception as error:
             console.print(
-                f"[red]Vocabulary model setup failed: {error}[/red]\n"
+                f"[red]Vocabulary model setup failed: "
+                f"{safe(error, keep_newlines=True)}[/red]\n"
                 "[yellow]Check the network, disk space, and data-directory permissions, then retry.[/yellow]"
             )

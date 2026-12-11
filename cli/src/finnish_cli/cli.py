@@ -9,6 +9,7 @@ from importlib.metadata import PackageNotFoundError, version
 from finnish_core.importer import column_summary, preview_rows, preview_summary
 from finnish_core.vocab import VocabularyError
 
+from finnish_cli.display import sanitize_terminal as clean
 from finnish_cli.remote import (
     RemoteRepository,
     analyze_remote_set,
@@ -176,7 +177,7 @@ def _review_and_install(
     )
     print(preview_summary(preview))
     for row in preview_rows(preview):
-        print(f"{row['status'].title()} {row['fin']}: {row['detail']}")
+        print(f"{row['status'].title()} {clean(row['fin'])}: {clean(row['detail'])}")
     if not preview.accepted:
         raise VocabularyError("no valid entries to install")
     if not yes and not _confirm(
@@ -185,7 +186,7 @@ def _review_and_install(
         print("Import cancelled; no files were changed.")
         return False
     store.install(name, preview.document, replace=replace)
-    print(f"Installed vocabulary: {name}")
+    print(f"Installed vocabulary: {clean(name)}")
     return True
 
 
@@ -193,15 +194,15 @@ def _run_browse(args: argparse.Namespace) -> int:
     repository = RemoteRepository(args.repo)
     sets = repository.list_sets()
     if not sets:
-        print(f"No sets found in {repository.repository}.")
+        print(f"No sets found in {clean(repository.repository)}.")
         return 0
     installed = installed_remote_sets(VocabularyStore())
     labels = {"new": "", "installed": "installed", "update": "update available"}
-    print(f"Sets in {repository.repository}:")
+    print(f"Sets in {clean(repository.repository)}:")
     for item in sets:
         status, local = remote_status(repository, item, installed)
         note = labels[status] + (f" as {local}" if local and local != item.name else "")
-        print(f"{item.name}\t{item.title}\t{note}".rstrip())
+        print(f"{clean(item.name)}\t{clean(item.title)}\t{clean(note)}".rstrip())
     print("Install one with: finnish-drill vocab get NAME")
     return 0
 
@@ -233,9 +234,11 @@ def _run_update(args: argparse.Namespace) -> int:
     for update in pending:
         name = update.local.name
         if update.remote is None:
-            print(f"{name}: no longer in {repository.repository}; kept as is.")
+            print(
+                f"{clean(name)}: no longer in {clean(repository.repository)}; kept as is."
+            )
             continue
-        print(f"\nUpdating {name} from {update.remote.path}")
+        print(f"\nUpdating {clean(name)} from {clean(update.remote.path)}")
         preview = _analyze(
             lambda: analyze_remote_set(
                 repository,
@@ -262,17 +265,17 @@ def _run_vocab(args: argparse.Namespace) -> int:
         )
         for item in store.list_sets():
             state = "selected" if item["selected"] else ""
-            print(f"{item['name']}\t{state}\t{item['entries']} entries")
+            print(f"{clean(item['name'])}\t{state}\t{item['entries']} entries")
         return 0
     if args.vocab_command == "select":
         store.select(args.name)
-        print(f"Selected vocabulary: {args.name}")
+        print(f"Selected vocabulary: {clean(args.name)}")
         return 0
     if args.vocab_command == "remove":
         if args.name == "default":
             raise VocabularyError("the built-in default vocabulary cannot be removed")
         store.remove(args.name)
-        print(f"Removed vocabulary: {args.name}")
+        print(f"Removed vocabulary: {clean(args.name)}")
         return 0
 
     overrides = load_overrides(args.overrides)
@@ -327,7 +330,7 @@ def main(argv: list[str] | None = None) -> int:
 
         return interactive_main(debug=args.debug) or 0
     except VocabularyError as exc:
-        print(f"Error: {exc}", file=sys.stderr)
+        print(f"Error: {clean(exc, keep_newlines=True)}", file=sys.stderr)
         return 2
 
 

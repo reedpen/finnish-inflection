@@ -12,11 +12,14 @@ from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any, Callable, TypedDict
 
 from finnish_core.vocab import (
+    MAX_WORD_LENGTH,
     VocabularyEntry,
     VocabularyDocument,
     VocabularyError,
     WordAnalysis,
     classify_verb_type,
+    clean_text,
+    is_valid_lemma,
     make_vocabulary_document,
 )
 
@@ -86,6 +89,13 @@ _SEPARATOR_NAMES = {
     "space": " ",
 }
 _ROW_HINT = "expected Finnish and English separated by a tab, semicolon, or comma"
+MAX_CELL_LENGTH = 200
+"""The longest Finnish or English value of a row, in characters.
+
+Generous for a gloss such as "to speak, to talk; (colloquial) to chat". Column
+detection sends each word of both values to the model, so this also bounds the
+analysis work per row.
+"""
 
 
 def _decode(data: bytes) -> str:
@@ -181,6 +191,16 @@ class WordTable:
                     }
                 )
                 continue
+            if len(fin) > MAX_WORD_LENGTH:
+                # The whole Finnish value goes to the model; never a long one.
+                problems.append(
+                    {
+                        "fin": fin[:MAX_WORD_LENGTH] + "…",
+                        "reason": f"line {number}: the Finnish is over "
+                        f"{MAX_WORD_LENGTH} characters",
+                    }
+                )
+                continue
             rows.append((fin, eng))
         return rows, problems
 
@@ -199,8 +219,30 @@ class WordTable:
         return cells
 
 
+def _check_lengths(table: WordTable) -> None:
+    """Refuse a list with a value over MAX_CELL_LENGTH or a word over
+    MAX_WORD_LENGTH, whichever column turns out to be Finnish."""
+    for number, parts in table.lines:
+        for value in dict.fromkeys((*table._pair(parts, 0), *table._pair(parts, 1))):
+            value = value.strip()
+            if len(value) > MAX_CELL_LENGTH:
+                raise VocabularyError(
+                    f"line {number}: a value is over {MAX_CELL_LENGTH} characters"
+                )
+            if any(len(word) > MAX_WORD_LENGTH for word in _words(value)):
+                raise VocabularyError(
+                    f"line {number}: a word is over {MAX_WORD_LENGTH} characters"
+                )
+
+
 def read_table(text: str) -> WordTable:
-    """Split a word list into cells: the first step of :func:`parse_rows`."""
+    """Split a word list into cells: the first step of :func:`parse_rows`.
+
+    Cells are cleaned with :func:`~finnish_core.vocab.clean_text`. A list with
+    a value over :data:`MAX_CELL_LENGTH` characters, or a word over
+    :data:`~finnish_core.vocab.MAX_WORD_LENGTH`, is refused before anything
+    is analyzed.
+    """
     delimiter = None
     lines: list[tuple[int, str]] = []
     for number, line in enumerate(text.splitlines(), 1):
@@ -221,20 +263,23 @@ def read_table(text: str) -> WordTable:
             # "#separator:\"" makes the quote character the separator, so nothing
             # can be quoted. csv can't express that: Python 3.14 rejects it, and
             # earlier versions still read a leading '"' as an opening quote.
-            return line.split(delimiter)
+            return [clean_text(cell) for cell in line.split(delimiter)]
         try:
-            return next(csv.reader([line], delimiter=delimiter))
+            parts = next(csv.reader([line], delimiter=delimiter))
         except (csv.Error, ValueError) as error:  # e.g. a field over the size limit
             raise VocabularyError(
                 f"line {number}: could not read it ({error})"
             ) from error
+        return [clean_text(cell) for cell in parts]
 
     header = _header_columns(cells(*lines[0]))
     if header is not None:
         lines = lines[1:]
-    return WordTable(
+    table = WordTable(
         delimiter, header, [(number, cells(number, line)) for number, line in lines]
     )
+    _check_lengths(table)
+    return table
 
 
 def parse_rows(
@@ -451,6 +496,11 @@ def import_vocabulary(
             if not isinstance(pos, str) or not isinstance(lemma, str):
                 raise VocabularyError(
                     f"override for {fin!r} must contain text lemma and pos values"
+                )
+            if not is_valid_lemma(lemma):
+                raise VocabularyError(
+                    f"override for {fin!r} has an invalid lemma: use letters, "
+                    f"hyphens, apostrophes and spaces, at most {MAX_WORD_LENGTH}"
                 )
             was_corrected, was_assumed = True, False
         else:
